@@ -26,9 +26,19 @@ resources:
           default: ${var.llm_endpoint}
 
       tasks:
+        # Re-enables Lakebase if it is off, so an outage heals itself.
+        - task_key: ensure_lakebase
+          environment_key: grading_env
+          spark_python_task:
+            python_file: ../src/sync/ensure_lakebase.py
+            parameters:
+              - projects/${var.lakebase_project}/branches/${var.lakebase_branch}/endpoints/primary
+
         # Interim: replaced by Lakebase CDF in phase 2, at which point this
         # task is deleted and the recall_recaps_current view is repointed.
         - task_key: sync_recaps
+          depends_on:
+            - task_key: ensure_lakebase
           environment_key: grading_env
           spark_python_task:
             python_file: ../src/sync/read_recaps.py

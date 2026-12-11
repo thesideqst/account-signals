@@ -804,9 +804,11 @@ def run_status(run_id: int):
     life = run.state.life_cycle_state.value if run.state and run.state.life_cycle_state else None
 
     # Report the task that is currently running, in words a person recognises.
-    STEP = {"retrieve": "Gathering the sources",
+    STEP = {"ensure_lakebase": "Checking the database",
+            "retrieve": "Gathering the sources",
             "synthesize": "Writing the script",
-            "narrate": "Recording the audio"}
+            "narrate": "Recording the audio",
+            "publish": "Publishing the episode"}
     step = None
     for t in (run.tasks or []):
         ls = t.state.life_cycle_state.value if t.state and t.state.life_cycle_state else ""
