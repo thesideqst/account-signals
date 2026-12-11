@@ -40,6 +40,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import date
 
 BASE = "https://api.roic.ai/v3.0.0"
 
@@ -104,25 +105,55 @@ SCHEMA = """
 """
 
 
+def start_period(today: date) -> tuple:
+    """The newest fiscal coordinates any account could plausibly have.
+
+    The walk in `candidates` only goes backwards, so the start has to sit at or
+    past every account's newest call. It used to be a fixed job parameter
+    (FY2027 Q2), and once NVIDIA reported Q3 the ingest kept re-landing the Q2
+    call forever — the briefing narrated a stale earnings call while every job
+    ran green. Deriving it from the run date keeps it moving.
+
+    (calendar year + 1, current calendar quarter) is ahead of all three
+    calendars: NVIDIA's fiscal year runs ~11 months ahead of the calendar,
+    Micron's ~4, Alphabet's not at all. Coordinates that do not exist yet just
+    404 and the walk steps back past them.
+    """
+    return today.year + 1, (today.month - 1) // 3 + 1
+
+
+def candidates(fy: int, fq: int, n: int = 8) -> list:
+    """`n` fiscal quarters walking backwards from (fy, fq), inclusive.
+
+    Eight covers the furthest-behind calendar (Alphabet, six steps back from
+    `start_period`) with room to spare for a call Roic has not posted yet.
+    """
+    out = []
+    for _ in range(n):
+        out.append((fy, fq))
+        fq -= 1
+        if fq < 1:
+            fq, fy = 4, fy - 1
+    return out
+
+
 def main() -> None:
     from _common import bronze_write, spark
 
     catalog, schema = sys.argv[1], sys.argv[2]
-    fy, fq = int(sys.argv[3]), int(sys.argv[4])
+    # Optional override for backfilling a specific quarter; blank means "now".
+    override = [a for a in sys.argv[3:5] if a.strip()]
+    if len(override) == 2:
+        fy, fq = int(override[0]), int(override[1])
+    else:
+        fy, fq = start_period(date.today())
+    print(f"walking back from FY{fy}Q{fq}")
     key = roic_key()
 
     # Fiscal calendars differ. NVIDIA's FY2027 Q2 is Alphabet's calendar Q2 2026
     # and means nothing at all for Micron, whose year ends in August. Asking every
     # company for the same fiscal coordinates 404s for most of them, so try a few
     # recent periods per account and take the first that exists.
-    def candidates(fy, fq):
-        out = []
-        for _ in range(8):
-            out.append((fy, fq))
-            fq -= 1
-            if fq < 1:
-                fq, fy = 4, fy - 1
-        return out
 
     rows = []
     for symbol, identifier in ACCOUNTS.items():

@@ -212,7 +212,17 @@ def main() -> None:
         -- this table held exactly one row by definition, so "past episodes"
         -- could never show anything but today's.
         FROM {catalog}.{schema}.gold_briefing b
-        LEFT JOIN {catalog}.{schema}.gold_briefing_audio a
+        -- Newest audio row per episode only. The insert above appends and this
+        -- task is retried, so a failure below leaves the same briefing_id in
+        -- gold_briefing_audio more than once. Joined as-is that duplicates the
+        -- episode here, and the Lakebase sync, keyed on briefing_id, then
+        -- rejects the whole table. Retries overwrite the same MP3 path, so the
+        -- newest row is the one that describes the file.
+        LEFT JOIN (
+            SELECT * FROM {catalog}.{schema}.gold_briefing_audio
+            QUALIFY row_number() OVER (
+                PARTITION BY briefing_id ORDER BY generated_at DESC) = 1
+        ) a
           ON a.briefing_id = b.briefing_id
         -- Episodes hidden from the app stay hidden. The Unity Catalog record
         -- survives; only the served copy drops them.
