@@ -3,7 +3,7 @@
 Scoped to this directory only. Root [`/CLAUDE.md`](../../CLAUDE.md) already
 covers the SQL-not-LLM invariant and that retrieval is a plain SQL read, not
 Vector Search — read that first. This file is what's specific to working in
-`retrieve.py`, `prompts.py`, `synthesize.py`, `tts.py`.
+`retrieve.py`, `prompts.py`, `synthesize.py`, `tts.py`, `publish.py`.
 
 ## `retrieve.py` has no code
 
@@ -107,7 +107,8 @@ immediately with the response body in the message.
   longer current. A "missing audio" episode can be this guard working as
   intended — check the task log for the "another run produced a newer
   briefing" message before assuming narration failed.
-- **`"account_signals_pg"` is a hardcoded literal in `tts.py`**, duplicating
+- **`"account_signals_pg"` is a hardcoded literal in `publish.py`** (and in
+  `src/sync/ensure_lakebase.py`), duplicating
   the `LAKEBASE_CATALOG` constant defined in `src/sync/read_recaps.py`. If the
   Lakehouse Federation catalog name for the Lakebase project ever changes,
-  both places need updating by hand — nothing ties them together.
+  all of them need updating by hand — nothing ties them together.

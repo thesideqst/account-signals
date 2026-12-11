@@ -126,7 +126,7 @@ def main() -> None:
     spark = SparkSession.builder.getOrCreate()
     key = dbutils.secrets.get(scope="account_signals", key="tts_api_key")
 
-    account = sys.argv[5] if len(sys.argv) > 5 else "NVDA"
+    account = sys.argv[4] if len(sys.argv) > 4 else "NVDA"
     rows = spark.sql(f"""
         SELECT briefing_id, account_id, period_end, script_text, word_count
         FROM {catalog}.{schema}.gold_briefing_current
@@ -199,66 +199,6 @@ def main() -> None:
                current_timestamp()    AS generated_at
     """)
     print(f"wrote {catalog}.{schema}.gold_briefing_audio")
-
-    # Rebuild the table the app reads, then trigger the Lakebase sync so the
-    # app sees this episode rather than the previous snapshot.
-    spark.sql(f"""
-        CREATE OR REPLACE TABLE {catalog}.{schema}.gold_briefing_serving AS
-        SELECT b.briefing_id, b.account_id, b.period_end, b.generated_at,
-               b.mode, b.mode_reason, b.episode_title, b.mode_label, b.takeaways, b.questions, b.lineage,
-               b.script_text, b.word_count,
-               a.audio_path, a.audio_bytes, a.voice
-        -- Every episode, not just the newest. Built from gold_briefing_current
-        -- this table held exactly one row by definition, so "past episodes"
-        -- could never show anything but today's.
-        FROM {catalog}.{schema}.gold_briefing b
-        -- Newest audio row per episode only. The insert above appends and this
-        -- task is retried, so a failure below leaves the same briefing_id in
-        -- gold_briefing_audio more than once. Joined as-is that duplicates the
-        -- episode here, and the Lakebase sync, keyed on briefing_id, then
-        -- rejects the whole table. Retries overwrite the same MP3 path, so the
-        -- newest row is the one that describes the file.
-        LEFT JOIN (
-            SELECT * FROM {catalog}.{schema}.gold_briefing_audio
-            QUALIFY row_number() OVER (
-                PARTITION BY briefing_id ORDER BY generated_at DESC) = 1
-        ) a
-          ON a.briefing_id = b.briefing_id
-        -- Episodes hidden from the app stay hidden. The Unity Catalog record
-        -- survives; only the served copy drops them.
-        WHERE b.briefing_id NOT IN (
-            SELECT briefing_id FROM account_signals_pg.app.hidden_episodes
-        )
-    """)
-    print(f"refreshed {catalog}.{schema}.gold_briefing_serving")
-
-    # The Lakebase copy the app reads uses SNAPSHOT scheduling, which does not
-    # refresh on its own. Rebuilding the source table leaves the app showing the
-    # previous episode until this pipeline runs, so trigger it here rather than
-    # relying on someone remembering.
-    # The pipeline id is created by `databricks postgres create-synced-table`,
-    # so it differs per workspace. Passed in rather than hardcoded.
-    sync_pipeline_id = sys.argv[4] if len(sys.argv) > 4 else ""
-    try:
-        if not sync_pipeline_id:
-            raise RuntimeError("no sync pipeline id supplied")
-        from databricks.sdk import WorkspaceClient
-
-        WorkspaceClient().pipelines.start_update(pipeline_id=sync_pipeline_id)
-        print(f"triggered Lakebase sync pipeline {sync_pipeline_id}")
-    except Exception as e:
-        # A stale app is bad but not worth failing the whole briefing over.
-        print(f"WARNING could not trigger sync: {type(e).__name__}: {e}")
-
-    # NOTE: re-granting the app's Postgres read access is deliberately NOT done
-    # here. Opening a psycopg connection inside this serverless task kills the
-    # Python kernel outright ("Fatal error: The Python kernel is unresponsive"),
-    # with or without a retry loop. Losing the whole briefing to fix a grant is
-    # a bad trade, so the grant is a documented manual step until the cause is
-    # understood. See ARCHITECTURE.md, Known risks.
-
-
-
 
 
 def regrant_app_access() -> None:

@@ -105,6 +105,8 @@ databricks secrets put-secret account_signals fmp_api_key    # financialmodeling
 databricks secrets put-secret account_signals roic_api_key   # roic.ai
 databricks secrets put-secret account_signals tts_api_key    # OpenAI
 databricks secrets put-secret account_signals stt_api_key    # OpenAI
+# optional: a ping URL (e.g. healthchecks.io) that alerts when no episode publishes
+databricks secrets put-secret account_signals heartbeat_url
 
 # set var.sec_contact in databricks.yml to your own address first —
 # SEC fair-access policy requires it

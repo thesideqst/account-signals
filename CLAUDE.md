@@ -108,8 +108,9 @@ aren't there:
   still recur — and did: disabled again by 2026-10-06 (cause still unknown),
   failing `narrate` after the MP3 was written and `sync_recaps` until it
   came back on its own around 2026-10-21, then disabled again by 2026-10-26.
-  The job goes red, but the episode and audio still land, so the failure is
-  easy to miss.
+  Both jobs now start with `src/sync/ensure_lakebase.py`, which re-enables the
+  endpoint and waits for it, so the manual steps above are the fallback. It
+  also undoes a deliberate disable: pause the jobs to keep Lakebase off.
 - **`resources/app.yml` needs `postgres:`, not `database:`.** They look
   interchangeable but address different backends (`database:` = legacy
   Lakebase instance; `postgres:` = Lakebase Autoscaling, by branch path). The

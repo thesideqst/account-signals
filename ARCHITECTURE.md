@@ -110,7 +110,7 @@ databricks.yml          bundle name, variables, dev/prod targets
 resources/              one file per resource, <name>.<type>.yml
   ingest.job.yml        6 parallel Python tasks -> Bronze
   signals.pipeline.yml  Bronze -> Silver (declarative)
-  briefing.job.yml      retrieve -> synthesize -> narrate
+  briefing.job.yml      ensure_lakebase + retrieve -> synthesize -> narrate -> publish
   grading.job.yml       recap vs. brief -> accuracy + gaps
   volume.yml            audio storage
   app.yml               FastAPI briefing app
