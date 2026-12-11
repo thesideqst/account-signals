@@ -633,11 +633,16 @@ def main() -> None:
             print(f"  cross-account theme unavailable: {type(e).__name__}")
 
     # Management only. Analyst questions set up the answers but are not framing.
+    # Newest call only: Silver keeps every call ever ingested, and without this
+    # filter a second call's chunks interleave with the first by turn_index.
     chunks = spark.sql(f"""
         SELECT speaker, role, section, chunk_text
         FROM {catalog}.{schema}.silver_doc_chunks
         WHERE account_id = '{account}' AND source_type = 'transcript'
           AND role = 'management'
+          AND published_at = (
+              SELECT max(published_at) FROM {catalog}.{schema}.silver_doc_chunks
+              WHERE account_id = '{account}' AND source_type = 'transcript')
         ORDER BY turn_index, part_index
     """).collect()
 

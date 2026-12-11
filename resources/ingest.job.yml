@@ -30,11 +30,13 @@ resources:
         # requests without one are throttled or blocked.
         - name: sec_contact
           default: ${var.sec_contact}
-        # Which call to pull. NVDA FY2027 Q2 ended 2026-07-26.
+        # Override for backfilling one specific call. Leave blank: transcripts.py
+        # then derives the newest quarter from the run date. A fixed default here
+        # (it was FY2027 Q2) pins the briefing to that call forever.
         - name: fiscal_year
-          default: "2027"
+          default: ""
         - name: fiscal_quarter
-          default: "2"
+          default: ""
 
       tasks:
         - task_key: edgar_xbrl
